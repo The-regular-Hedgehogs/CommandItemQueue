@@ -9,6 +9,9 @@ namespace CommandItemQueue
         public PickupIndex Pickup;
         public int Count;
 
+        /// <summary>Repeat mode: how many of this entry were already taken in the current pass through the queue.</summary>
+        public int TakenThisCycle;
+
         public QueueEntry(PickupIndex pickup, int count)
         {
             Pickup = pickup;
@@ -123,8 +126,7 @@ namespace CommandItemQueue
             Entries.Insert(insertIndex, entry);
             MergeNeighbours();
             // New order = start from the front again (otherwise repeat mode would continue where it was).
-            Cursor = 0;
-            UsedAtCursor = 0;
+            ResetCursor();
         }
 
         /// <summary>Drag &amp; drop from the item list: inserts at a position (merging with a neighbour of the same item).</summary>
@@ -160,6 +162,35 @@ namespace CommandItemQueue
         {
             Cursor = 0;
             UsedAtCursor = 0;
+            ResetCycle();
+        }
+
+        private void ResetCycle()
+        {
+            foreach (var e in Entries) e.TakenThisCycle = 0;
+        }
+
+        /// <summary>
+        /// Switches between "run once" and "repeat".
+        /// Going from repeat to run once keeps what was already taken in the current pass:
+        /// e.g. an entry x4 shown as 1/4 becomes x3. Entries fully taken in this pass are removed.
+        /// </summary>
+        public void SetRepeat(bool repeat)
+        {
+            if (Repeat == repeat) return;
+            if (Repeat && !repeat)
+            {
+                for (int i = Entries.Count - 1; i >= 0; i--)
+                {
+                    var e = Entries[i];
+                    int used = Math.Min(e.TakenThisCycle, e.Count);
+                    e.Count -= used;
+                    if (e.Count <= 0) Entries.RemoveAt(i);
+                }
+                MergeNeighbours();
+            }
+            Repeat = repeat;
+            ResetCursor();
         }
 
         private void MergeNeighbours()
@@ -168,6 +199,7 @@ namespace CommandItemQueue
             {
                 if (Entries[i].Pickup != Entries[i - 1].Pickup) continue;
                 Entries[i - 1].Count += Entries[i].Count;
+                Entries[i - 1].TakenThisCycle += Entries[i].TakenThisCycle;
                 Entries.RemoveAt(i);
                 if (Cursor >= i) Cursor = Math.Max(0, Cursor - 1);
             }
@@ -176,7 +208,7 @@ namespace CommandItemQueue
         private void Clamp()
         {
             if (Entries.Count == 0) { Cursor = 0; UsedAtCursor = 0; return; }
-            if (Cursor < 0 || Cursor >= Entries.Count) { Cursor = 0; UsedAtCursor = 0; }
+            if (Cursor < 0 || Cursor >= Entries.Count) { Cursor = 0; UsedAtCursor = 0; ResetCycle(); }
             if (UsedAtCursor >= Entries[Cursor].Count) UsedAtCursor = 0;
         }
 
@@ -224,14 +256,18 @@ namespace CommandItemQueue
                 int idx = optionIndexOf(Entries[i].Pickup);
                 if (idx < 0) continue;
 
+                // Skipping past the end of the queue starts a new pass.
+                if (i < Cursor) ResetCycle();
                 if (i != Cursor) { Cursor = i; UsedAtCursor = 0; }
                 optionIndex = idx;
                 taken = Entries[i].Pickup;
                 UsedAtCursor++;
+                Entries[i].TakenThisCycle++;
                 if (UsedAtCursor >= Entries[i].Count)
                 {
                     Cursor = (Cursor + 1) % Entries.Count;
                     UsedAtCursor = 0;
+                    if (Cursor == 0) ResetCycle(); // whole queue done, next pass starts fresh
                 }
                 return true;
             }

@@ -16,7 +16,6 @@ namespace CommandItemQueue
         private GameObject panel;
         private CanvasGroup canvasGroup;
         private bool addedCanvasGroup;
-        private float originalAlpha = 1f;
         private bool hidden;
         private GameObject blocker;
 
@@ -87,7 +86,6 @@ namespace CommandItemQueue
                     canvasGroup = panel.GetComponent<CanvasGroup>();
                     addedCanvasGroup = !canvasGroup;
                     if (addedCanvasGroup) canvasGroup = panel.AddComponent<CanvasGroup>();
-                    if (!hidden) originalAlpha = canvasGroup.alpha;
                 }
                 // Enforced every frame in case the game animates the panel.
                 canvasGroup.alpha = 0f;
@@ -102,7 +100,10 @@ namespace CommandItemQueue
             {
                 if (canvasGroup)
                 {
-                    canvasGroup.alpha = addedCanvasGroup ? 1f : originalAlpha;
+                    // Always back to fully visible. The panel fades in (UIJuice) every time it opens, so an alpha
+                    // remembered while hiding could be a mid-fade value (often 0) and would keep the scoreboard
+                    // invisible until Tab is pressed again.
+                    canvasGroup.alpha = 1f;
                     canvasGroup.blocksRaycasts = true;
                     canvasGroup.interactable = true;
                 }

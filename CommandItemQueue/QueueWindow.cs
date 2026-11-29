@@ -507,14 +507,12 @@ namespace CommandItemQueue
             // Per category; saved with the build.
             if (Button(once, "Run once", queue.Repeat ? ButtonKind.Normal : ButtonKind.Active))
             {
-                queue.Repeat = false;
-                queue.ResetCursor();
+                queue.SetRepeat(false);
                 SetStatus($"{group.DisplayName}: the queue is used up entry by entry.");
             }
             if (Button(repeat, "Repeat", queue.Repeat ? ButtonKind.Active : ButtonKind.Normal))
             {
-                queue.Repeat = true;
-                queue.ResetCursor();
+                queue.SetRepeat(true);
                 SetStatus($"{group.DisplayName}: the queue starts over when it reaches the end.");
             }
             if (Button(clear, "Clear", ButtonKind.Normal))
